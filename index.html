@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Step Back &amp; Ask for Help</title>
+<style>
+  :root { --bg:#0b1f2e; --bg2:#123247; --ink:#eaf6fb; --muted:#9cc3d3; --accent:#f2a65a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:radial-gradient(ellipse at top, var(--bg2), var(--bg)); color:var(--ink);
+    font-family: -apple-system, "SF Pro Rounded", "Nunito", system-ui, sans-serif; overflow:hidden; user-select:none; -webkit-user-select:none; }
+  .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2.5vh; padding:4vh 4vw; text-align:center; }
+  .hidden { display:none !important; }
+  h1 { margin:0; font-size:clamp(32px,6.5vw,72px); line-height:1.1; }
+  .sub { margin:0; font-size:clamp(20px,3.5vw,38px); color:var(--muted); }
+  .big { width:min(60vw,60vh); aspect-ratio:1; border:none; border-radius:50%; background:var(--accent); color:#0b1f2e;
+    font-size:min(22vw,22vh); display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 1.5vh rgba(255,255,255,.12), 0 2vh 5vh rgba(0,0,0,.45);
+    cursor:pointer; animation:pulse 2.4s ease-in-out infinite; }
+  .big:active { transform:scale(.95); }
+  @keyframes pulse { 50% { box-shadow:0 0 0 3vh rgba(255,255,255,.06), 0 2vh 5vh rgba(0,0,0,.45);} }
+  .hint { font-size:clamp(22px,4vw,44px); font-weight:700; color:var(--accent); margin:0; }
+  #player { padding:0; gap:0; background:#000; }
+  #player iframe, #frameHolder { width:100vw; height:100vh; border:0; }
+  #stop { position:fixed; top:2vh; right:2vw; width:12vh; height:12vh; border-radius:50%; border:none; font-size:6vh;
+    background:rgba(255,255,255,.85); z-index:5; }
+  .row { display:flex; gap:4vw; }
+  .btn { border:none; border-radius:4vh; padding:3vh 6vw; font-size:clamp(26px,4.5vw,52px); font-weight:800; background:var(--accent); color:#0b1f2e; }
+  .btn.alt { background:#2a4b60; color:var(--ink); }
+  .fallback { font-size:clamp(16px,2.4vw,24px); color:var(--muted); }
+  .fallback a { color:var(--accent); }
+</style>
+</head>
+<body>
+  <section id="start" class="screen">
+    <h1>Step Back &amp; Ask for Help</h1>
+    <p class="sub">When I&#x27;m frustrated</p>
+    <button class="big" id="playBtn" aria-label="Play">🙋</button>
+    <p class="hint">Tap to watch</p>
+  </section>
+
+  <section id="player" class="screen hidden">
+    <button id="stop" aria-label="Stop">✋</button>
+    <div id="frameHolder"><div id="yt"></div></div>
+  </section>
+
+  <section id="done" class="screen hidden">
+    <div style="font-size:min(25vw,25vh)">🙋</div>
+    <h1>All done!</h1>
+    <div class="row">
+      <button class="btn" id="againBtn">🔁 Again</button>
+    </div>
+    <p class="fallback" id="err"></p>
+    <p class="fallback">Video not showing? <a id="fbLink" target="_blank" rel="noopener">Open it on YouTube</a></p>
+  </section>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const CFG = {"title": "Step Back & Ask for Help", "videoId": "nsjcWv3fzek", "start": 0, "end": 35};
+const $ = id => document.getElementById(id);
+let player = null, ready = false, timer = null;
+
+function say(text){ try { const u = new SpeechSynthesisUtterance(text); u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch(e){} }
+function show(id){ ["start","player","done"].forEach(s => $(s).classList.toggle("hidden", s !== id)); }
+
+window.onYouTubeIframeAPIReady = function(){
+  player = new YT.Player("yt", {
+    width: "100%", height: "100%", videoId: CFG.videoId,
+    host: "https://www.youtube-nocookie.com",
+    playerVars: { start: CFG.start, end: CFG.end, playsinline: 1, rel: 0, controls: 0,
+                  modestbranding: 1, fs: 0, iv_load_policy: 3, origin: location.origin },
+    events: {
+      onReady: () => { ready = true; },
+      onStateChange: e => { if (e.data === YT.PlayerState.ENDED) finish(); },
+      onError: e => { $("err").textContent = "Video error " + e.data + (e.data===153||e.data===2 ? " (page must be opened from its web link, not as a file)" : e.data>=100 ? " (owner blocks playing it here)" : ""); finish(true); }
+    }
+  });
+};
+
+function play(){
+  $("err").textContent = "";
+  show("player");
+  if (ready) { player.seekTo(CFG.start, true); player.playVideo(); }
+  else { setTimeout(() => ready && player.playVideo(), 800); }
+  clearTimeout(timer);
+  timer = setTimeout(finish, (CFG.end - CFG.start + 6) * 1000); // failsafe cut
+}
+function finish(isError){
+  clearTimeout(timer);
+  try { player.pauseVideo(); } catch(e){}
+  show("done");
+  if (!isError) say("All done");
+}
+$("playBtn").addEventListener("click", play);
+$("againBtn").addEventListener("click", play);
+$("stop").addEventListener("click", () => finish());
+$("fbLink").href = "https://www.youtube.com/watch?v=" + CFG.videoId + "&t=" + CFG.start;
+</script>
+</body>
+</html>
